@@ -14,10 +14,19 @@ deploy_ioc_as_directory:
 # Specifies what post deployment step to take for each IOC.
 deploy_ioc_post_deploy_step: "None"
 
+# Category of device that the IOC type controls. Each device role sets this in
+# its vars file. Must be one of: "Motor", "Camera", "Detector",
+# "Sample Environment", "Electrometer", "Diagnostic", "Timing", "Vacuum", "PLC",
+# "Power", "IO", or "Misc" (for anything that does not fit the other
+# categories).
+deploy_ioc_device_type: "Misc"
+
 # The two below are concatenated to form the full IOC executable path,
 # and its associated dbd file. These can be overridden as needed.
-deploy_ioc_template_root_path: "/usr/lib/epics"
-deploy_ioc_executable: "softIoc"
+# They must be set either at the role level (in device role vars), at the module level (ioc_template_root_path and executable),
+# or at the instance level (in host config).
+#deploy_ioc_template_root_path: null
+#deploy_ioc_executable: null
 
 # Use standard st.cmd file, which loads `epicsEnv.cmd`, `base.cmd`, `common.cmd`,
 # executes iocInit(), and then loads `postInit.cmd`
@@ -52,6 +61,14 @@ deploy_ioc_supported_el_versions: [8, 9]
 # Specify whether or not to call `makeAutosaveFilesFromDbInfo()` at IOC startup.
 deploy_ioc_make_autosave_files: false
 
+# Specify whether or not to clear any existing autosave files before deployment.
+deploy_ioc_clear_autosave_files: false
+
+# A dict mapping filenames to file contents for manual IOC files.
+# Files are placed based on extension: .cmd -> iocBoot, .req -> autosave/req,
+# .db/.template/.substitutions -> db
+# deploy_ioc_manual_ioc_files: {}
+
 # A dict for device-specific environment variables. Override this as needed
 # to provide custom environment configurations for specific devices.
 deploy_ioc_device_specific_env: {}
@@ -59,7 +76,7 @@ deploy_ioc_default_env:
   IOC: "{{ ioc.type }}"
   IOC_DIR: "{{ deploy_ioc_iocs_directory }}"
   TOP: "$(IOC_DIR)/{{ deploy_ioc_ioc_name }}"
-  TEMPLATE_TOP: "{{ deploy_ioc_template_root_path }}"
+  TEMPLATE_TOP: "{{ deploy_ioc_template_root_path | default('') }}"
   HOSTNAME: "{{ inventory_hostname.split('.')[0] }}"
   IOCNAME: "{{ deploy_ioc_ioc_name }}"
 

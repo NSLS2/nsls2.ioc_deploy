@@ -1,0 +1,9 @@
+---
+
+deploy_ioc_device_type: "PLC"
+
+deploy_ioc_use_common: true
+deploy_ioc_use_ad_common: false
+deploy_ioc_required_module: egunplc_4d595bf
+deploy_ioc_executable: eguns7
+deploy_ioc_template_root_path: "{{ install_module_leaf_module_path }}"

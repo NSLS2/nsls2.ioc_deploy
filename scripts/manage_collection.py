@@ -9,6 +9,39 @@ import questionary
 import tabulate
 import yaml
 
+# Must match the deploy_ioc_device_type enum in schemas/device_specific_vars.yml
+DEVICE_TYPES = [
+    "Motor",
+    "Camera",
+    "Detector",
+    "Sample Environment",
+    "Electrometer",
+    "Diagnostic",
+    "Timing",
+    "Vacuum",
+    "PLC",
+    "Power",
+    "IO",
+    "Misc",
+]
+
+
+class IndentedDumper(yaml.SafeDumper):
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow, False)
+
+
+def write_yaml_config(path, data):
+    with open(path, "w") as file:
+        yaml.dump(
+            data,
+            file,
+            Dumper=IndentedDumper,
+            default_flow_style=False,
+            sort_keys=False,
+            explicit_start=True,
+        )
+
 
 def get_module_list():
     """Return a list of module names from the install_module vars directory."""
@@ -24,6 +57,19 @@ def get_role_list():
         os.path.splitext(f)[0]
         for f in os.listdir(os.path.join("roles", "deploy_ioc", "vars"))
     ]
+
+
+def parse_package_list(raw_input):
+    """Parse package names from comma/space-separated user input."""
+    if not raw_input:
+        return []
+
+    packages = []
+    for package in raw_input.replace(",", " ").split():
+        if package not in packages:
+            packages.append(package)
+
+    return packages
 
 
 def add_module():
@@ -52,6 +98,12 @@ def add_module():
         choices=get_module_list(),
     ).unsafe_ask()
 
+    pkg_deps_raw = questionary.text(
+        "Additional system packages (e.g., fftw-devel) to be installed? "
+        "Hit Enter if no.",
+    ).unsafe_ask()
+    pkg_deps = parse_package_list(pkg_deps_raw)
+
     module_name_ver = f"{module_name.lower()}_{module_version}"
 
     module_config = {
@@ -61,6 +113,7 @@ def add_module():
             "url": url,
             "include_base_ad_config": is_ad,
             "module_deps": module_deps,
+            "pkg_deps": pkg_deps,
         }
     }
 
@@ -72,14 +125,14 @@ def add_module():
         file.write("---\n\n")
         file.write(f"{module_name_ver}:\n")
         for key, value in module_config[module_name_ver].items():
-            if key != "module_deps" and not (
-                key == "include_base_ad_config" and not value
-            ):
+            if key in ["module_deps", "pkg_deps"]:
+                if len(value) > 0:
+                    file.write(f"  {key}:\n")
+                    for dep in value:
+                        file.write(f"    - {dep}\n")
+                continue
+            if not (key == "include_base_ad_config" and not value):
                 file.write(f"  {key}: {value}\n")
-            elif key == "module_deps" and len(value) > 0:
-                file.write(f"  {key}:\n")
-                for dep in value:
-                    file.write(f"    - {dep}\n")
 
     return module_name_ver
 
@@ -113,10 +166,9 @@ def update_module():
         "roles", "install_module", "vars", f"{new_module_name_ver}.yml"
     )
 
-    with open(new_module_config_path, "w") as file:
-        yaml.dump(new_module_config, file, default_flow_style=False, sort_keys=False)
+    write_yaml_config(new_module_config_path, new_module_config)
 
-    print(f"Updating {module_base_name} to {new_version} for all dependant modules...")
+    print(f"Updating {module_base_name} to {new_version} for all dependent modules...")
     module_var_files = [
         os.path.join("roles", "install_module", "vars", file)
         for file in os.listdir(os.path.join("roles", "install_module", "vars"))
@@ -132,7 +184,7 @@ def update_module():
     )
 
     print(
-        f"Updating {module_base_name} to {new_version} for all dependant ioc types..."
+        f"Updating {module_base_name} to {new_version} for all dependent ioc types..."
     )
     ioc_vars_files = [
         os.path.join("roles", "deploy_ioc", "vars", file)
@@ -162,25 +214,25 @@ def delete_module():
         "Select a module to update:", choices=get_module_list()
     ).unsafe_ask()
 
-    dependant_modules = []
-    dependant_ioc_types = []
+    dependent_modules = []
+    dependent_ioc_types = []
     for file in os.listdir(os.path.join("roles", "install_module", "vars")):
         with open(os.path.join("roles", "install_module", "vars", file)) as f:
             module_config = yaml.safe_load(f)
             module_name_ver = list(module_config.keys())[0]
             if module in module_config[module_name_ver]["module_deps"]:
-                dependant_modules.append(os.path.splitext(file)[0])
+                dependent_modules.append(os.path.splitext(file)[0])
 
     for file in os.listdir(os.path.join("roles", "deploy_ioc", "vars")):
         with open(os.path.join("roles", "deploy_ioc", "vars", file)) as f:
             ioc_config = yaml.safe_load(f)
             if ioc_config["deploy_ioc_required_module"] == module:
-                dependant_ioc_types.append(os.path.splitext(file)[0])
-    if dependant_modules or dependant_ioc_types:
+                dependent_ioc_types.append(os.path.splitext(file)[0])
+    if dependent_modules or dependent_ioc_types:
         raise RuntimeError(
             f"Cannot delete {module} as it is required by the following modules: ",
-            f"{', '.join(dependant_modules)} and IOC types: ",
-            f"{', '.join(dependant_ioc_types)}.",
+            f"{', '.join(dependent_modules)} and IOC types: ",
+            f"{', '.join(dependent_ioc_types)}.",
         )
 
     module_path = os.path.join("roles", "install_module", "vars", f"{module}.yml")
@@ -209,6 +261,12 @@ def add_role():
         )
 
     ioc_type_config = {}
+
+    ioc_type_config["deploy_ioc_device_type"] = questionary.select(
+        "Select the category of device this role controls:",
+        choices=DEVICE_TYPES,
+        default="Misc",
+    ).unsafe_ask()
 
     standard_st_cmd = questionary.confirm(
         "Should this role use standard st.cmd (epicsEnv/base/common/postInit)?",
