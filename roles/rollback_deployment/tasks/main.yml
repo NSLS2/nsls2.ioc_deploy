@@ -5,6 +5,16 @@
     msg: "host_config.softioc_user must be defined to perform a rollback deployment."
   when: host_config is not defined or host_config.softioc_user is not defined
 
+- name: Fail if the IOC to roll back is not specified
+  ansible.builtin.fail:
+    msg: "rollback_deployment_ioc_name must be set to the name of the IOC to roll back."
+  when: rollback_deployment_ioc_name is not defined or rollback_deployment_ioc_name | length == 0
+
+- name: Fail if the number of rollback steps is not a positive integer
+  ansible.builtin.fail:
+    msg: "rollback_deployment_num_rollback_steps must be a positive integer."
+  when: rollback_deployment_num_rollback_steps | int < 1
+
 - name: Check if the ioc is a git repository before attempting to rollback
   ansible.builtin.stat:
     path: "{{ rollback_deployment_ioc_dir }}/.git"
@@ -16,8 +26,16 @@
   when: not rollback_deployment_git_repo.stat.exists
 
 - name: Perform the rollback as the softioc user
-  become: true
-  become_user: "{{ host_config.softioc_user }}"
-  block:
-    - name: Perform the rollback
-      ansible.builtin.include_tasks: rollback.yml
+  ansible.builtin.include_tasks:
+    file: rollback.yml
+    apply:
+      become: true
+      become_user: "{{ host_config.softioc_user }}"
+
+- name: Restart the IOC so the rolled back files take effect
+  ansible.builtin.include_role:
+    name: nsls2.ioc_deploy.manage_iocs
+  vars:
+    manage_iocs_command: "restart"
+    manage_iocs_subcommand: "{{ rollback_deployment_ioc_name }}"
+  when: rollback_deployment_restart_ioc | bool

@@ -4,4 +4,13 @@ rollback_deployment_base_dir: "/epics"
 rollback_deployment_iocs_dir: "{{ rollback_deployment_base_dir }}/iocs"
 rollback_deployment_ioc_dir:
   "{{ rollback_deployment_iocs_dir }}/{{ rollback_deployment_ioc_name }}"
+
+# Number of commits (deployments or previous rollbacks) to roll back.
 rollback_deployment_num_rollback_steps: 1
+
+# Restart the IOC via manage_iocs after rolling back.
+rollback_deployment_restart_ioc: false
+
+# Git identity used for the rollback commit.
+rollback_deployment_git_user_name: "nsls2.ioc_deploy"
+rollback_deployment_git_user_email: "{{ host_config.softioc_user }}@{{ inventory_hostname }}"

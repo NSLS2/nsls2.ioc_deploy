@@ -18,6 +18,8 @@ optional systemd service configuration.
 - Coordinates with device-specific roles in `device_roles/` to deploy
   hardware-specific configurations
 - Optionally installs, enables, and starts IOC services via systemd
+- Tracks the IOC directory in git, committing the changes from each deployment
+  so they can be reverted with the `rollback_deployment` role
 
 This role is designed to work in conjunction with device-specific roles (e.g.,
 `device_roles.tetramm`, `device_roles.motorsim`) that provide hardware-specific
@@ -281,6 +283,27 @@ EPICS_BASE: /usr/lib/epics
 - **Default**: `["procServ"]`
 - **Description**: List of system packages required for IOC operation. These
   packages are automatically installed via dnf/yum during deployment.
+
+### Git Tracking
+
+Each IOC directory is a git repository. After the IOC files are deployed and
+ownership/ACLs are set, the role (as the softioc user) installs a `.gitignore`,
+runs `git init` if needed, and commits any changes as
+`Deploy <ioc> (<UTC timestamp>)`. Nothing is committed when a deployment
+changes no files. Autosave `save/` files, logs, `*.dbl`, build output, and
+Python environments (`.pixi/`, `venv/`, `conda-envs/`) are ignored.
+
+**`deploy_ioc_git_user_name`**
+
+- **Type**: string
+- **Default**: `"nsls2.ioc_deploy"`
+- **Description**: Author name used for deployment commits.
+
+**`deploy_ioc_git_user_email`**
+
+- **Type**: string
+- **Default**: `"{{ host_config.softioc_user }}@{{ inventory_hostname }}"`
+- **Description**: Author email used for deployment commits.
 
 ## Usage for Device Role Developers
 

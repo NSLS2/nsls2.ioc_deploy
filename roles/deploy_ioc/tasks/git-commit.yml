@@ -1,0 +1,47 @@
+---
+# Track the deployed IOC directory in git, committing any changes made by this
+# deployment. Committed inline (not via a handler) so that each IOC deployed in
+# a single play gets its own commit.
+
+- name: Install gitignore file
+  ansible.builtin.template:
+    src: templates/gitignore.j2
+    dest: "{{ deploy_ioc_ioc_directory }}/.gitignore"
+    owner: "{{ host_config.softioc_user }}"
+    group: "{{ host_config.softioc_group }}"
+    mode: "0664"
+
+- name: Initialize git repository if needed
+  ansible.builtin.command: git init  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ deploy_ioc_ioc_directory }}"
+    creates: "{{ deploy_ioc_ioc_directory }}/.git"
+
+- name: Stage all changes
+  ansible.builtin.command: git add -A  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ deploy_ioc_ioc_directory }}"
+  changed_when: false
+
+- name: Check for staged changes
+  ansible.builtin.command: git status --porcelain  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ deploy_ioc_ioc_directory }}"
+  register: deploy_ioc_git_status
+  changed_when: false
+
+- name: Commit changes from this deployment
+  ansible.builtin.command:
+    argv:
+      - git
+      - -c
+      - "user.name={{ deploy_ioc_git_user_name }}"
+      - -c
+      - "user.email={{ deploy_ioc_git_user_email }}"
+      - commit
+      - -m
+      - "Deploy {{ deploy_ioc_ioc_name }} ({{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }})"
+  args:
+    chdir: "{{ deploy_ioc_ioc_directory }}"
+  when: deploy_ioc_git_status.stdout | length > 0
+  changed_when: true

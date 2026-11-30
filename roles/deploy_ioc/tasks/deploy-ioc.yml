@@ -159,40 +159,6 @@
 - name: Generate manage-iocs config file
   ansible.builtin.include_tasks: update-config.yml
 
-- name: Commit any changes to git repository
-  become: true
-  become_user: "{{ host_config.softioc_user }}"
-  block:
-
-    - name: Install gitignore file
-      ansible.builtin.template:
-        src: templates/gitignore.j2
-        dest: "{{ deploy_ioc_ioc_directory }}/.gitignore"
-        owner: "{{ host_config.softioc_user }}"
-        group: "{{ host_config.softioc_group }}"
-        mode: "0664"
-
-    - name: Check if IOC directory is a git repository
-      ansible.builtin.stat:
-        path: "{{ deploy_ioc_ioc_directory }}/.git"
-      register: deploy_ioc_git_repo
-
-    - name: If it is not yet a git repository, initialize a new one
-      ansible.builtin.command: git init  # noqa: command-instead-of-module
-      args:
-        chdir: "{{ deploy_ioc_ioc_directory }}"
-        creates: "{{ deploy_ioc_ioc_directory }}/.git"
-      when: not deploy_ioc_git_repo.stat.exists
-
-    - name: Add all changes to git
-      ansible.builtin.command: git add -A  # noqa: command-instead-of-module
-      args:
-        chdir: "{{ deploy_ioc_ioc_directory }}"
-      register: deploy_ioc_git_add_result
-      changed_when: deploy_ioc_git_add_result.rc == 0
-      failed_when: false
-      notify: Commit any changes to IOC to git
-
 - name: Ensure ownership of all files and directories is correct
   ansible.builtin.command:
     cmd: "chown -R {{ host_config.softioc_user }}:{{ host_config.softioc_group }} {{ deploy_ioc_ioc_directory }}"
@@ -255,6 +221,13 @@
        product(['', 'd']) | list }}
   loop_control:
     label: "{{ item.0 }}{{ ' default' if 'd' in item.1 else '' }}"
+
+- name: Commit deployment changes to the IOC git repository
+  ansible.builtin.include_tasks:
+    file: git-commit.yml
+    apply:
+      become: true
+      become_user: "{{ host_config.softioc_user }}"
 
 - name: Perform post-deployment IOC setup tasks
   when: deploy_ioc_post_deploy_step != "None"

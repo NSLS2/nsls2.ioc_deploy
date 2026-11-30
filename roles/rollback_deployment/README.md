@@ -1,11 +1,36 @@
 # Rollback Deployment
 
-A role that allows for quick rollbacks of deployments if they had unintended consequences.
+A role for quickly rolling back an IOC deployment that had unintended
+consequences.
+
+The `deploy_ioc` role tracks each IOC directory in git and commits the changes
+from every deployment. This role restores the IOC directory's tracked files to
+an earlier commit and records that as a new `Rollback ...` commit, so history is
+preserved and a rollback can itself be rolled back.
 
 ## Variables
 
-- `rollback_deployment_base_dir`: The base directory for IOC deployments. Default is `/epics`.
-- `rollback_deployment_iocs_dir`: The directory where all IOCs are stored. Default is `{{ rollback_deployment_base_dir }}/iocs`.
-- `rollback_deployment_ioc_dir`: The directory for the specific IOC being rolled back. Default is `{{ rollback_deployment_iocs_dir }}/{{ rollback_deployment_ioc_name }}`.
-- `rollback_deployment_ioc_name`: The name of the IOC being rolled back. This variable must be set when using the role.
-- `rollback_deployment_num_rollback_steps`: The number of deployments to rollback. Default is `1`.
+| Variable                                 | Default                                     | Description                                                                                     |
+| ---------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `rollback_deployment_ioc_name`           | _(required)_                                | Name of the IOC to roll back.                                                                   |
+| `rollback_deployment_num_rollback_steps` | `1`                                         | Number of commits (deployments or earlier rollbacks) to roll back.                              |
+| `rollback_deployment_restart_ioc`        | `false`                                     | Restart the IOC via `manage_iocs` after rolling back.                                           |
+| `rollback_deployment_base_dir`           | `/epics`                                    | Base directory for IOC deployments.                                                             |
+| `rollback_deployment_iocs_dir`           | `{{ rollback_deployment_base_dir }}/iocs`   | Directory containing all IOCs.                                                                  |
+| `rollback_deployment_ioc_dir`            | `{{ rollback_deployment_iocs_dir }}/<name>` | Directory of the IOC being rolled back.                                                         |
+| `rollback_deployment_git_user_name`      | `nsls2.ioc_deploy`                          | Author name for the rollback commit.                                                            |
+| `rollback_deployment_git_user_email`     | `<softioc user>@<inventory hostname>`       | Author email for the rollback commit.                                                           |
+
+`host_config.softioc_user` must also be defined; git commands run as that user.
+
+## Notes
+
+- The rollback refuses to run if the IOC directory has uncommitted changes.
+- Only files tracked by git are rolled back. Ignored paths (autosave `save/`
+  files, logs, `.pixi/`, `venv/`, `conda-envs/`, build output) are left as-is,
+  so Python environments may need to be rebuilt by redeploying if a rollback
+  changes `pixi.toml`/`pixi.lock`.
+- Modules under `/epics/modules` are not touched; rolled-back startup files
+  will point at whichever module versions they referenced.
+- Unless `rollback_deployment_restart_ioc` is `true`, the running IOC keeps
+  using the old files until it is restarted.
