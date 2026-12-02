@@ -21,11 +21,16 @@ preserved and a rollback can itself be rolled back.
 | `rollback_deployment_git_user_name`      | `nsls2.ioc_deploy`                          | Author name for the rollback commit.                                                            |
 | `rollback_deployment_git_user_email`     | `<softioc user>@<inventory hostname>`       | Author email for the rollback commit.                                                           |
 
-`host_config.softioc_user` must also be defined; git commands run as that user.
+`host_config.softioc_user` and `host_config.softioc_group` must also be
+defined. Git commands run as the softioc user.
 
 ## Notes
 
 - The rollback refuses to run if the IOC directory has uncommitted changes.
+- Git does not track group permissions or ACLs. Files and directories
+  restored by the rollback are given group write permission again (matching the
+  deployed `0664`/`0775` modes), and the `deploy_ioc` ownership and ACL policy
+  is reapplied to the IOC directory, before the IOC is restarted.
 - Only files tracked by git are rolled back. Ignored paths (autosave `save/`
   files, logs, `.pixi/`, `venv/`, `conda-envs/`, build output) are left as-is,
   so Python environments may need to be rebuilt by redeploying if a rollback

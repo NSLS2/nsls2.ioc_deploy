@@ -52,6 +52,16 @@
     chdir: "{{ rollback_deployment_ioc_dir }}"
   changed_when: false
 
+# Git doesn't track group permissions or ACLs, so paths it rewrites are created
+# with the softioc user's umask. Record them so the deployment's permission and
+# ACL policy can be reapplied (as root) before the rollback is complete.
+- name: List files restored or added by the rollback
+  ansible.builtin.command: git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  register: rollback_deployment_restored_files
+  changed_when: false
+
 - name: Check whether the rollback changed any files
   ansible.builtin.command: git status --porcelain  # noqa: command-instead-of-module
   args:
