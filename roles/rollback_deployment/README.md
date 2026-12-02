@@ -27,6 +27,10 @@ defined. Git commands run as the softioc user.
 ## Notes
 
 - The rollback refuses to run if the IOC directory has uncommitted changes.
+- Each deployment may create a `Snapshot ...` commit (capturing manual changes
+  made before the deployment) followed by a `Deploy ...` commit, and each counts
+  as one step. Rolling back one step after a deployment restores the state the
+  IOC was in right before that deployment, including any manual changes.
 - Git does not track group permissions or ACLs. Files and directories
   restored by the rollback are given group write permission again (matching the
   deployed `0664`/`0775` modes), and the `deploy_ioc` ownership and ACL policy

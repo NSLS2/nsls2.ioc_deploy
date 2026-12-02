@@ -1,7 +1,14 @@
 ---
-# Track the deployed IOC directory in git, committing any changes made by this
-# deployment. Committed inline (not via a handler) so that each IOC deployed in
-# a single play gets its own commit.
+# Track the IOC directory in git and commit any changes in it.
+#
+# Required variables:
+#   deploy_ioc_git_commit_message: commit message to use.
+#
+# Included twice per deployment (see deploy-ioc.yml): as root to snapshot any
+# untracked/uncommitted state before the deployment changes anything, and as
+# the softioc user to commit the deployment's changes afterwards. Committed
+# inline (not via a handler) so each IOC deployed in a play gets its own commits.
+# safe.directory is set so root can operate on the softioc-owned repository.
 
 - name: Install gitignore file
   ansible.builtin.template:
@@ -18,30 +25,31 @@
     creates: "{{ deploy_ioc_ioc_directory }}/.git"
 
 - name: Stage all changes
-  ansible.builtin.command: git add -A  # noqa: command-instead-of-module
-  args:
+  ansible.builtin.command:
+    argv: [git, -c, "safe.directory={{ deploy_ioc_ioc_directory }}", add, -A]
     chdir: "{{ deploy_ioc_ioc_directory }}"
   changed_when: false
 
 - name: Check for staged changes
-  ansible.builtin.command: git status --porcelain  # noqa: command-instead-of-module
-  args:
+  ansible.builtin.command:
+    argv: [git, -c, "safe.directory={{ deploy_ioc_ioc_directory }}", status, --porcelain]
     chdir: "{{ deploy_ioc_ioc_directory }}"
   register: deploy_ioc_git_status
   changed_when: false
 
-- name: Commit changes from this deployment
+- name: Commit changes
   ansible.builtin.command:
     argv:
       - git
+      - -c
+      - "safe.directory={{ deploy_ioc_ioc_directory }}"
       - -c
       - "user.name={{ deploy_ioc_git_user_name }}"
       - -c
       - "user.email={{ deploy_ioc_git_user_email }}"
       - commit
       - -m
-      - "Deploy {{ deploy_ioc_ioc_name }} ({{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }})"
-  args:
+      - "{{ deploy_ioc_git_commit_message }}"
     chdir: "{{ deploy_ioc_ioc_directory }}"
   when: deploy_ioc_git_status.stdout | length > 0
   changed_when: true

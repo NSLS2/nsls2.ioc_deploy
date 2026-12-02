@@ -287,12 +287,22 @@ EPICS_BASE: /usr/lib/epics
 ### Git Tracking
 
 Each IOC directory is a git repository. `git` is always installed by the role
-(independently of `deploy_ioc_required_system_packages`). After the IOC files
-are deployed and ownership/ACLs are set, the role (as the softioc user) installs
-a `.gitignore`, runs `git init` if needed, and commits any changes as
-`Deploy <ioc> (<UTC timestamp>)`. Nothing is committed when a deployment changes
-no files. Autosave `save/` files, logs, `*.dbl`, build output, and Python
-environments (`.pixi/`, `venv/`, `conda-envs/`) are ignored.
+(independently of `deploy_ioc_required_system_packages`). Each deployment makes
+up to two commits:
+
+1. **Snapshot** (`Snapshot <ioc> before deployment (<UTC timestamp>)`): if the
+   IOC directory already exists, any untracked or uncommitted changes (such as
+   manual edits, or an entire pre-existing deployment that is not yet a git
+   repository) are committed before the deployment changes anything. This runs
+   as root so files with any ownership can be read; `.git` is then handed back
+   to the softioc user.
+2. **Deployment** (`Deploy <ioc> (<UTC timestamp>)`): after the IOC files are
+   deployed and ownership/ACLs are set, the deployment's changes are committed as
+   the softioc user.
+
+A commit is only made when there are changes. A `.gitignore` is installed so
+that autosave `save/` files, logs, `*.dbl`, build output, and Python
+environments (`.pixi/`, `venv/`, `conda-envs/`) are not tracked.
 
 **`deploy_ioc_git_user_name`**
 

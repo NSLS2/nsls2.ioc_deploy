@@ -8,6 +8,36 @@
     deploy_ioc_loop_index: 0
   when: deploy_ioc_loop_index is not defined
 
+- name: Check if the IOC directory already exists
+  ansible.builtin.stat:
+    path: "{{ deploy_ioc_ioc_directory }}"
+  register: deploy_ioc_existing_ioc_directory
+
+# Commit any untracked/uncommitted state of an existing deployment (including a
+# pre-existing deployment that isn't a git repository yet) before changing
+# anything, so manual edits are preserved and can be rolled back to. Runs as
+# root so files with any ownership/permissions can be read.
+- name: Snapshot existing IOC directory before deployment
+  when: deploy_ioc_existing_ioc_directory.stat.isdir | default(false)
+  block:
+    - name: Commit current state of the IOC directory
+      ansible.builtin.include_tasks:
+        file: git-commit.yml
+        apply:
+          become: true
+      vars:
+        deploy_ioc_git_commit_message: >-
+          Snapshot {{ deploy_ioc_ioc_name }} before deployment
+          ({{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }})
+
+    - name: Ensure the git repository is owned by the softioc user
+      become: true
+      ansible.builtin.file:
+        path: "{{ deploy_ioc_ioc_directory }}/.git"
+        owner: "{{ host_config.softioc_user }}"
+        group: "{{ host_config.softioc_group }}"
+        recurse: true
+
 - name: Stop existing IOC instance if running
   when: >
     deploy_ioc_post_deploy_step == "Restart" or
@@ -168,6 +198,10 @@
     apply:
       become: true
       become_user: "{{ host_config.softioc_user }}"
+  vars:
+    deploy_ioc_git_commit_message: >-
+      Deploy {{ deploy_ioc_ioc_name }}
+      ({{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }})
 
 - name: Perform post-deployment IOC setup tasks
   when: deploy_ioc_post_deploy_step != "None"
