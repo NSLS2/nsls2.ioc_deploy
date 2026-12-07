@@ -1,5 +1,10 @@
 ---
 
+- name: Check if udev rules directory exists
+  ansible.builtin.stat:
+    path: /etc/udev/rules.d
+  register: qepro_udev_rules_dir
+
 - name: Install udev file for QEPro
   ansible.builtin.template:
     src: "90-qepro.rules.j2"
@@ -7,6 +12,7 @@
     owner: root
     group: root
     mode: "0644"
+  when: qepro_udev_rules_dir.stat.exists
   notify:
     - Reload udev rules
 

@@ -3,6 +3,7 @@
 qepro_734fbdd:
   name: QEPro
   executable: QEProApp
+  ioc_template_root_path: "iocs/QEProIOC"
   url: https://github.com/NSLS-II/QEPro
   version: 734fbdd
   compilation_command: >-
