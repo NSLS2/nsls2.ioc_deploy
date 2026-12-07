@@ -29,7 +29,8 @@ qepro-01:
 
 - Installs `/etc/udev/rules.d/90-qepro.rules`, granting the softioc user access
   (mode `0666`) to USB devices with vendor ID `2457`, then reloads and triggers
-  udev (skipped in containers).
+  udev. Skipped where `/etc/udev/rules.d` does not exist (e.g. containers); the
+  reload and trigger are also skipped in containers.
 - Generates `iocBoot/base.cmd`, which opens device index `0` and sets the asyn
   trace mask to `0x9`.
 - The common IOC startup (`common.cmd`: iocStats, autosave, reccaster) is not
