@@ -1,0 +1,7 @@
+---
+elio_3053192:
+  name: elio
+  url: https://github.com/NSLS2/elio-ioc
+  version: '3053192'
+  module_deps:
+    - ek9000_a0fa79d
