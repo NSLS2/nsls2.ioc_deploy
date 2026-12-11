@@ -18,6 +18,8 @@ optional systemd service configuration.
 - Coordinates with device-specific roles in `device_roles/` to deploy
   hardware-specific configurations
 - Optionally installs, enables, and starts IOC services via systemd
+- Tracks the IOC directory in git, committing the changes from each deployment
+  so they can be reverted with the `rollback_deployment` role
 
 This role is designed to work in conjunction with device-specific roles (e.g.,
 `device_roles.tetramm`, `device_roles.motorsim`) that provide hardware-specific
@@ -281,6 +283,41 @@ EPICS_BASE: /usr/lib/epics
 - **Default**: `["procServ"]`
 - **Description**: List of system packages required for IOC operation. These
   packages are automatically installed via dnf/yum during deployment.
+
+### Git Tracking
+
+Each IOC directory is a git repository. `git` is always installed by the role
+(independently of `deploy_ioc_required_system_packages`). Each deployment makes
+up to two commits:
+
+1. **Snapshot** (`Snapshot <ioc> before deployment (<UTC timestamp>)`): if the
+   IOC directory already exists, any untracked or uncommitted changes (such as
+   manual edits, or an entire pre-existing deployment that is not yet a git
+   repository) are committed before the deployment changes any IOC files. Root
+   is only used to make the existing files readable by the softioc user
+   (`chown -R` to the softioc user/group and `chmod -R u+rX`, neither of which
+   changes file contents or follows symlinks).
+2. **Deployment** (`Deploy <ioc> (<UTC timestamp>)`): after the IOC files are
+   deployed and ownership/ACLs are set, the deployment's changes are committed
+   as the softioc user.
+
+All git commands run as the softioc user, never as root, since the repository
+(including its hooks and config) is writable by softioc and ACL users. A commit
+is only made when there are changes. A `.gitignore` is installed so that
+autosave `save/` files, logs, `*.dbl`, build output, and Python environments
+(`.pixi/`, `venv/`, `conda-envs/`) are not tracked.
+
+**`deploy_ioc_git_user_name`**
+
+- **Type**: string
+- **Default**: `"nsls2.ioc_deploy"`
+- **Description**: Author name used for deployment commits.
+
+**`deploy_ioc_git_user_email`**
+
+- **Type**: string
+- **Default**: `"{{ host_config.softioc_user }}@{{ inventory_hostname }}"`
+- **Description**: Author email used for deployment commits.
 
 ## Usage for Device Role Developers
 

@@ -1,0 +1,91 @@
+---
+
+- name: Check to make sure the repository has a HEAD
+  ansible.builtin.command: git rev-parse --verify HEAD  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  register: rollback_deployment_git_head_check
+  changed_when: false
+  failed_when: false
+
+- name: Fail if the repository doesn't have a HEAD
+  ansible.builtin.fail:
+    msg: "The git repository in {{ rollback_deployment_ioc_dir }} doesn't have any commits. Cannot perform rollback."
+  when: rollback_deployment_git_head_check.rc != 0
+
+- name: Check to make sure there are no uncommitted changes before attempting to rollback
+  ansible.builtin.command: git status --porcelain  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  register: rollback_deployment_git_status
+  changed_when: false
+
+- name: Fail if there are uncommitted changes in the ioc directory
+  ansible.builtin.fail:
+    msg: "There are uncommitted changes in {{ rollback_deployment_ioc_dir }}. Commit or discard the changes before attempting to rollback."
+  when: rollback_deployment_git_status.stdout | length > 0
+
+- name: Make sure there are enough commits to perform the rollback
+  ansible.builtin.command: git rev-list --count HEAD  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  register: rollback_deployment_git_commit_count
+  changed_when: false
+
+- name: Fail if the requested rollback is greater than the number of commits in the repository
+  ansible.builtin.fail:
+    msg: "Can't rollback {{ rollback_deployment_num_rollback_steps }} steps! There are only {{ rollback_deployment_git_commit_count.stdout }} commits."
+  when: rollback_deployment_git_commit_count.stdout | int <= rollback_deployment_num_rollback_steps | int
+
+- name: Resolve the commit to roll back to
+  ansible.builtin.command: git rev-parse --verify "HEAD~{{ rollback_deployment_num_rollback_steps | int }}"  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  register: rollback_deployment_target
+  changed_when: false
+
+# Restore the tracked files to the target commit's tree (removing files added
+# since then) without rewriting history, so the rollback itself is recorded.
+- name: Restore IOC files from the target commit
+  ansible.builtin.command: git read-tree -u --reset "{{ rollback_deployment_target.stdout }}"  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  changed_when: false
+
+# Git doesn't track group permissions or ACLs, so paths it rewrites are created
+# with the softioc user's umask. Record them so the deployment's permission and
+# ACL policy can be reapplied (as root) before the rollback is complete.
+- name: List files restored or added by the rollback
+  ansible.builtin.command: git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMRT  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  register: rollback_deployment_restored_files
+  changed_when: false
+
+- name: Check whether the rollback changed any files
+  ansible.builtin.command: git status --porcelain  # noqa: command-instead-of-module
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  register: rollback_deployment_post_status
+  changed_when: false
+
+- name: Commit the rollback
+  ansible.builtin.command:
+    argv:
+      - git
+      - -c
+      - "user.name={{ rollback_deployment_git_user_name }}"
+      - -c
+      - "user.email={{ rollback_deployment_git_user_email }}"
+      - commit
+      - -m
+      - "Rollback {{ rollback_deployment_ioc_name }} to {{ rollback_deployment_target.stdout[:7] }} ({{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }})"
+  args:
+    chdir: "{{ rollback_deployment_ioc_dir }}"
+  when: rollback_deployment_post_status.stdout | length > 0
+  changed_when: true
+
+- name: Report when the target commit matches the current files
+  ansible.builtin.debug:
+    msg: "{{ rollback_deployment_ioc_dir }} already matches {{ rollback_deployment_target.stdout[:7] }}; nothing to roll back."
+  when: rollback_deployment_post_status.stdout | length == 0
