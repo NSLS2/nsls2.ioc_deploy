@@ -4,11 +4,12 @@
 # Required variables:
 #   deploy_ioc_git_commit_message: commit message to use.
 #
-# Included twice per deployment (see deploy-ioc.yml): as root to snapshot any
-# untracked/uncommitted state before the deployment changes anything, and as
-# the softioc user to commit the deployment's changes afterwards. Committed
-# inline (not via a handler) so each IOC deployed in a play gets its own commits.
-# safe.directory is set so root can operate on the softioc-owned repository.
+# Must be run as the softioc user (never as root: the repository, including its
+# hooks and config, is writable by softioc and ACL users). Included twice per
+# deployment (see deploy-ioc.yml): to snapshot any untracked/uncommitted state
+# before the deployment changes anything, and to commit the deployment's changes
+# afterwards. Committed inline (not via a handler) so each IOC deployed in a
+# play gets its own commits.
 
 - name: Install gitignore file
   ansible.builtin.template:
@@ -26,13 +27,13 @@
 
 - name: Stage all changes
   ansible.builtin.command:
-    argv: [git, -c, "safe.directory={{ deploy_ioc_ioc_directory }}", add, -A]
+    argv: [git, add, -A]
     chdir: "{{ deploy_ioc_ioc_directory }}"
   changed_when: false
 
 - name: Check for staged changes
   ansible.builtin.command:
-    argv: [git, -c, "safe.directory={{ deploy_ioc_ioc_directory }}", status, --porcelain]
+    argv: [git, status, --porcelain]
     chdir: "{{ deploy_ioc_ioc_directory }}"
   register: deploy_ioc_git_status
   changed_when: false
@@ -41,8 +42,6 @@
   ansible.builtin.command:
     argv:
       - git
-      - -c
-      - "safe.directory={{ deploy_ioc_ioc_directory }}"
       - -c
       - "user.name={{ deploy_ioc_git_user_name }}"
       - -c

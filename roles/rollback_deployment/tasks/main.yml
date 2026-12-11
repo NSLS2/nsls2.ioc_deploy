@@ -38,27 +38,22 @@
 - name: Reapply deployment permissions and ACLs to restored files
   when: rollback_deployment_restored_files.stdout_lines | default([]) | length > 0
   block:
-    - name: Collect restored files and the directories containing them
-      ansible.builtin.set_fact:
-        rollback_deployment_restored_paths: >-
-          {%- set paths = [] -%}
-          {%- for f in rollback_deployment_restored_files.stdout_lines -%}
-            {%- set parts = f.split('/') -%}
-            {%- for i in range(1, parts | length + 1) -%}
-              {%- set _ = paths.append(parts[:i] | join('/')) -%}
-            {%- endfor -%}
-          {%- endfor -%}
-          {{ paths | unique | list }}
-
     # Deployed IOC files are 0664 (0775 if executable) and directories 02775;
-    # git recreates them as 0644/0755 under a 0022 umask. Restore group write.
-    # This also widens the ACL mask, which the -n setfacl calls don't recompute.
+    # git recreates them as 0644/0755 under a 0022 umask. Restore group write,
+    # which also widens the ACL mask that the -n setfacl calls don't recompute.
+    # The helper never follows symlinks (including symlinked parent directories)
+    # and only touches regular files and directories inside the IOC directory.
     - name: Restore group write permission on restored files and directories
       become: true
       ansible.builtin.command:
-        argv: "{{ ['chmod', 'g+w', '--'] + rollback_deployment_restored_paths }}"
-        chdir: "{{ rollback_deployment_ioc_dir }}"
-      changed_when: true
+        argv:
+          - "{{ ansible_python_interpreter | default(ansible_facts.discovered_interpreter_python) | default('/usr/bin/python3') }}"
+          - -c
+          - "{{ lookup('ansible.builtin.file', 'restore_group_write.py') }}"
+          - "{{ rollback_deployment_ioc_dir }}"
+        stdin: "{{ rollback_deployment_restored_files.stdout }}"
+      register: rollback_deployment_group_write
+      changed_when: rollback_deployment_group_write.stdout != "changed=0"
 
     - name: Reapply IOC directory ownership and ACLs
       ansible.builtin.include_role:

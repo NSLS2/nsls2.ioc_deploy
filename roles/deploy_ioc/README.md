@@ -293,16 +293,19 @@ up to two commits:
 1. **Snapshot** (`Snapshot <ioc> before deployment (<UTC timestamp>)`): if the
    IOC directory already exists, any untracked or uncommitted changes (such as
    manual edits, or an entire pre-existing deployment that is not yet a git
-   repository) are committed before the deployment changes anything. This runs
-   as root so files with any ownership can be read; `.git` is then handed back
-   to the softioc user.
+   repository) are committed before the deployment changes any IOC files. Root
+   is only used to make the existing files readable by the softioc user
+   (`chown -R` to the softioc user/group and `chmod -R u+rX`, neither of which
+   changes file contents or follows symlinks).
 2. **Deployment** (`Deploy <ioc> (<UTC timestamp>)`): after the IOC files are
-   deployed and ownership/ACLs are set, the deployment's changes are committed as
-   the softioc user.
+   deployed and ownership/ACLs are set, the deployment's changes are committed
+   as the softioc user.
 
-A commit is only made when there are changes. A `.gitignore` is installed so
-that autosave `save/` files, logs, `*.dbl`, build output, and Python
-environments (`.pixi/`, `venv/`, `conda-envs/`) are not tracked.
+All git commands run as the softioc user, never as root, since the repository
+(including its hooks and config) is writable by softioc and ACL users. A commit
+is only made when there are changes. A `.gitignore` is installed so that
+autosave `save/` files, logs, `*.dbl`, build output, and Python environments
+(`.pixi/`, `venv/`, `conda-envs/`) are not tracked.
 
 **`deploy_ioc_git_user_name`**
 

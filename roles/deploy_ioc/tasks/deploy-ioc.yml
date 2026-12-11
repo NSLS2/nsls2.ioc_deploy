@@ -14,29 +14,49 @@
   register: deploy_ioc_existing_ioc_directory
 
 # Commit any untracked/uncommitted state of an existing deployment (including a
-# pre-existing deployment that isn't a git repository yet) before changing
-# anything, so manual edits are preserved and can be rolled back to. Runs as
-# root so files with any ownership/permissions can be read.
+# pre-existing deployment that isn't a git repository yet) before changing any
+# IOC files, so manual edits are preserved and can be rolled back to. Git always
+# runs as the softioc user (never as root, since repository hooks/filters are
+# writable by softioc and ACL users); root is only used to make the existing
+# files readable by softioc. Neither step changes any file contents.
 - name: Snapshot existing IOC directory before deployment
   when: deploy_ioc_existing_ioc_directory.stat.isdir | default(false)
   block:
+    # chown -R acts on symlinks themselves, and chmod -R ignores symlinks found
+    # during traversal, so nothing outside the IOC directory is modified.
+    - name: Ensure existing IOC files are owned by the softioc user
+      become: true
+      ansible.builtin.command:
+        argv:
+          - chown
+          - -R
+          - "{{ host_config.softioc_user }}:{{ host_config.softioc_group }}"
+          - "{{ deploy_ioc_ioc_directory }}"
+      changed_when: true
+
+    - name: Ensure existing IOC files are readable by the softioc user
+      become: true
+      ansible.builtin.command:
+        argv: [chmod, -R, u+rX, "{{ deploy_ioc_ioc_directory }}"]
+      changed_when: true
+
+    - name: Ensure the IOC directory is writable by the softioc user
+      become: true
+      ansible.builtin.file:
+        path: "{{ deploy_ioc_ioc_directory }}"
+        state: directory
+        mode: "u+rwx"
+
     - name: Commit current state of the IOC directory
       ansible.builtin.include_tasks:
         file: git-commit.yml
         apply:
           become: true
+          become_user: "{{ host_config.softioc_user }}"
       vars:
         deploy_ioc_git_commit_message: >-
           Snapshot {{ deploy_ioc_ioc_name }} before deployment
           ({{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }})
-
-    - name: Ensure the git repository is owned by the softioc user
-      become: true
-      ansible.builtin.file:
-        path: "{{ deploy_ioc_ioc_directory }}/.git"
-        owner: "{{ host_config.softioc_user }}"
-        group: "{{ host_config.softioc_group }}"
-        recurse: true
 
 - name: Stop existing IOC instance if running
   when: >
