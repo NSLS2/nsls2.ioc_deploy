@@ -59,7 +59,7 @@ nsls2em-01:
   `Reg50-I`). The callback queue size is raised to 32768.
 - `iocBoot/base.cmd` also loads a circular buffer (`{$(DEV)}CB1:`) on the
   all-channels block (address 14) and a statistics plugin
-  (`{$(DEV)}CBStats1:`) behind it. The `ContAcqQuadEM` ophyd-async device in
+  (`{$(DEV)}CB1:Stats1:`) behind it. The `ContAcqQuadEM` ophyd-async device in
   [nslsii](https://github.com/NSLS2/nslsii) uses them to read the channel means
   of one block per step-scan point while acquisition keeps running. Remove them
   from `base.cmd.j2` in the same change that pins an nsls2em-ioc version which

@@ -46,7 +46,7 @@ tetramm:
   (`$(PREFIX)asyn1`), then loads quadEM's `commonPlugins.cmd`, a circular
   buffer and statistics plugin for gated capture, and `saveRestore.cmd`.
 - The circular buffer (`$(PREFIX)CB1:`) reads the all-channels block (address
-  11) and the statistics plugin (`$(PREFIX)CBStats1:`) reads the buffer. The
+  11) and the statistics plugin (`$(PREFIX)CB1:Stats1:`) reads the buffer. The
   `ContAcqQuadEM` ophyd-async device in [nslsii](https://github.com/NSLS2/nslsii)
   uses them to read the channel means of one block per step-scan point while
   acquisition keeps running. quadEM R9-6 and later load ADCore's
