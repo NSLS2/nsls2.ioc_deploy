@@ -43,7 +43,14 @@ tetramm:
 
 - `base.cmd` sets `PREFIX` to `$(IOC_PREFIX)`, configures `IP_$(PORT)` with
   `\r\n` input and `\r` output terminators, loads an asyn record
-  (`$(PREFIX)asyn1`), then loads quadEM's `commonPlugins.cmd` and
-  `saveRestore.cmd`.
+  (`$(PREFIX)asyn1`), then loads quadEM's `commonPlugins.cmd`, a circular
+  buffer and statistics plugin for gated capture, and `saveRestore.cmd`.
+- The circular buffer (`$(PREFIX)CB1:`) reads the all-channels block (address
+  11) and the statistics plugin (`$(PREFIX)CB1:Stats1:`) reads the buffer. The
+  `ContAcqQuadEM` ophyd-async device in [nslsii](https://github.com/NSLS2/nslsii)
+  uses them to read the channel means of one block per step-scan point while
+  acquisition keeps running. quadEM R9-6 and later load ADCore's
+  `commonPlugins.cmd`, which already defines `$(PREFIX)CB1:`, so moving the
+  role to such a version needs these plugins renamed or removed.
 - Installs `auto_settings.req` (quadEM settings) into the autosave `req`
   directory, restored with `P=$(PREFIX)`.

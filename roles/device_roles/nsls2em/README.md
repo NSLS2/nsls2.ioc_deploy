@@ -57,6 +57,13 @@ nsls2em-01:
   (`$(NSLS2EM)/iocBoot/iocnsls2em/commonPlugins.cmd`), the pscdrv records, and
   two `fb_epid.db` instances (`{$(DEV)}PID_X:` on `Reg49-I`, `{$(DEV)}PID_Y:` on
   `Reg50-I`). The callback queue size is raised to 32768.
+- `iocBoot/base.cmd` also loads a circular buffer (`{$(DEV)}CB1:`) on the
+  all-channels block (address 14) and a statistics plugin
+  (`{$(DEV)}CB1:Stats1:`) behind it. The `ContAcqQuadEM` ophyd-async device in
+  [nslsii](https://github.com/NSLS2/nslsii) uses them to read the channel means
+  of one block per step-scan point while acquisition keeps running. Remove them
+  from `base.cmd.j2` in the same change that pins an nsls2em-ioc version which
+  loads them itself, or the IOC defines them twice.
 - Installs a custom `iocBoot/postInit.cmd` which creates autosave files, loads
   the device calibration file, and applies the startup `dbpf` writes: toggles
   `$(PREFIX)Reg31-Sp` (255 then 0) and sets the `FLNK` of `Reg49-I`/`Reg50-I` to
