@@ -59,9 +59,12 @@ nsls2em-01:
   `Reg50-I`). The callback queue size is raised to 32768.
 - `iocBoot/base.cmd` also loads a circular buffer (`{$(DEV)}CB1:`) on the
   all-channels block (address 14) and a statistics plugin
-  (`{$(DEV)}CB1:Stats1:`) behind it. The `ContAcqQuadEM` ophyd-async device in
-  [nslsii](https://github.com/NSLS2/nslsii) uses them to read the channel means
-  of one block per step-scan point while acquisition keeps running. Remove them
+  (`{$(DEV)}CB1:Stat1:`) behind it. The shorter name lets `$(SYS){$(DEV)}`
+  use up to 27 characters without `DroppedOutputArrays_RBV` exceeding the
+  60-character EPICS record name limit. Clients such as the `ContAcqQuadEM`
+  device in [nslsii](https://github.com/NSLS2/nslsii) must use `CB1:Stat1:`
+  instead of `CB1:Stats1:` to read the channel means for each step-scan point
+  while acquisition keeps running. Remove these plugin definitions
   from `base.cmd.j2` in the same change that pins an nsls2em-ioc version which
   loads them itself, or the IOC defines them twice.
 - Installs a custom `iocBoot/postInit.cmd` which creates autosave files, loads
