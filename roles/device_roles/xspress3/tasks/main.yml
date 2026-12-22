@@ -7,7 +7,7 @@
 - name: Create Xspress3 calibration folder
   become: true
   ansible.builtin.file:
-    path: "{{ device_roles_xspress3_calibration_directory }}"
+    path: "{{ ioc.environment.CALIBRATION_DIR }}"
     state: directory
     owner: "{{ host_config.softioc_user }}"
     group: "{{ host_config.softioc_group }}"
