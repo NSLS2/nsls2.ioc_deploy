@@ -1,0 +1,3 @@
+---
+
+device_roles_xspress3_calibration_directory: "{{ ioc.environment.CALIBRATION_DIR }}"
