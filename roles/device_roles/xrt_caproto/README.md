@@ -41,7 +41,7 @@ toroid-ioc-01:
   interface broadcast address.
 - Initializes a pixi project in the IOC directory (if no `pixi.toml` exists) and
   adds `python`, `numpy`, `h5py`, and the PyPI packages `caproto` (from the git
-  commit above) and `xrt>=2.0.0b1`, then verifies the imports.
+  commit above) and `xrt==2.0.0b1`, then verifies the imports.
 - The XML file must be supplied to `db/` (e.g. as a manual IOC file alongside
   the config, as in the example's `toroid_focus.xml`); the role does not create
   it.
