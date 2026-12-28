@@ -1,0 +1,74 @@
+---
+
+- name: Fail if host_config.softioc_user or softioc_group is not defined
+  ansible.builtin.fail:
+    msg: "host_config.softioc_user and host_config.softioc_group must be defined to perform a rollback deployment."
+  when: >-
+    host_config is not defined or
+    host_config.softioc_user is not defined or
+    host_config.softioc_group is not defined
+
+- name: Fail if the IOC to roll back is not specified
+  ansible.builtin.fail:
+    msg: "rollback_deployment_ioc_name must be set to the name of the IOC to roll back."
+  when: rollback_deployment_ioc_name is not defined or rollback_deployment_ioc_name | length == 0
+
+- name: Fail if the number of rollback steps is not a positive integer
+  ansible.builtin.fail:
+    msg: "rollback_deployment_num_rollback_steps must be a positive integer."
+  when: rollback_deployment_num_rollback_steps | int < 1
+
+- name: Check if the ioc is a git repository before attempting to rollback
+  ansible.builtin.stat:
+    path: "{{ rollback_deployment_ioc_dir }}/.git"
+  register: rollback_deployment_git_repo
+
+- name: Fail if the ioc is not a git repository
+  ansible.builtin.fail:
+    msg: "The IOC directory {{ rollback_deployment_ioc_dir }} is not a git repository. Cannot perform rollback."
+  when: not rollback_deployment_git_repo.stat.exists
+
+- name: Perform the rollback as the softioc user
+  ansible.builtin.include_tasks:
+    file: rollback.yml
+    apply:
+      become: true
+      become_user: "{{ host_config.softioc_user }}"
+
+- name: Reapply deployment permissions and ACLs to restored files
+  when: rollback_deployment_restored_files.stdout_lines | default([]) | length > 0
+  block:
+    # Deployed IOC files are 0664 (0775 if executable) and directories 02775;
+    # git recreates them as 0644/0755 under a 0022 umask. Restore group write,
+    # which also widens the ACL mask that the -n setfacl calls don't recompute.
+    # The helper never follows symlinks (including symlinked parent directories)
+    # and only touches regular files and directories inside the IOC directory.
+    - name: Restore group write permission on restored files and directories
+      become: true
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_python_interpreter | default(ansible_facts.discovered_interpreter_python) | default('/usr/bin/python3') }}"
+          - -c
+          - "{{ lookup('ansible.builtin.file', 'restore_group_write.py') }}"
+          - "{{ rollback_deployment_ioc_dir }}"
+        stdin: "{{ rollback_deployment_restored_files.stdout }}"
+      register: rollback_deployment_group_write
+      changed_when: rollback_deployment_group_write.stdout != "changed=0"
+
+    - name: Reapply IOC directory ownership and ACLs
+      ansible.builtin.include_role:
+        name: nsls2.ioc_deploy.deploy_ioc
+        tasks_from: apply-permissions.yml
+        apply:
+          become: true
+      vars:
+        deploy_ioc_ioc_name: "{{ rollback_deployment_ioc_name }}"
+        deploy_ioc_ioc_directory: "{{ rollback_deployment_ioc_dir }}"
+
+- name: Restart the IOC so the rolled back files take effect
+  ansible.builtin.include_role:
+    name: nsls2.ioc_deploy.manage_iocs
+  vars:
+    manage_iocs_command: "restart"
+    manage_iocs_subcommand: "{{ rollback_deployment_ioc_name }}"
+  when: rollback_deployment_restart_ioc | bool

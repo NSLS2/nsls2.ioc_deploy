@@ -55,5 +55,13 @@
     state: present
   loop: "{{ deploy_ioc_required_system_packages }}"
 
+# Installed independently of deploy_ioc_required_system_packages, which device
+# roles may override, since every IOC directory is tracked in git.
+- name: Ensure git is installed for IOC deployment tracking
+  become: true
+  ansible.builtin.dnf:
+    name: git
+    state: present
+
 - name: Deploy specified IOC
   ansible.builtin.include_tasks: "deploy-ioc.yml"
