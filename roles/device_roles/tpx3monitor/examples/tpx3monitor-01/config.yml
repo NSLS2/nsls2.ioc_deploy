@@ -1,0 +1,7 @@
+---
+tpx3monitor-01:
+  type: "tpx3monitor"
+  pixi_executable_path: "pixi"
+  environment:
+    PREFIX: "XF:31ID1-ES{TPX3MONITOR:01}"
+    ENGINEER: "C. Engineer"
