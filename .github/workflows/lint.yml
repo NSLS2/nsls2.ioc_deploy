@@ -47,7 +47,7 @@ jobs:
 
       - name: Setup Pixi
         # SHA pin for supply-chain safety; comment shows the human-readable tag.
-        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e  # v0.10.2
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa  # v0.10.2
         with:
           pixi-version: v0.83.0
           environments: dev
@@ -152,7 +152,7 @@ jobs:
       - name: Get changed files
         id: changed-files
         # Pin to commit; not an official github action
-        uses: step-security/changed-files@2e07db73e5ccdb319b9a6c7766bd46d39d304bad  # v47.0.5
+        uses: step-security/changed-files@4f22382816c0c1e409ad3ef837abbb6e44e4da99  # v47.0.6
         with:
           files: |
             **/*.{yml,yaml}
@@ -178,7 +178,7 @@ jobs:
 
       - name: Setup Pixi
         # SHA pin for supply-chain safety; comment shows the human-readable tag.
-        uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e  # v0.10.2
+        uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa  # v0.10.2
         with:
           pixi-version: v0.83.0
           environments: dev
